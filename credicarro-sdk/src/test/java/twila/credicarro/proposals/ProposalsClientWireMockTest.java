@@ -9,6 +9,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.LocalDate;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -30,10 +31,18 @@ import twila.credicarro.proposals.model.PendingActionKind;
 import twila.credicarro.proposals.model.ProposalDetails;
 import twila.credicarro.proposals.model.ProposalDocumentUpload;
 import twila.credicarro.proposals.model.ProposalParticipant;
+import twila.credicarro.proposals.model.ProposalSellerState;
 import twila.credicarro.proposals.model.ProposalStatus;
 import twila.credicarro.proposals.model.ProposalStep;
 import twila.credicarro.proposals.model.ProposalSummary;
 import twila.credicarro.proposals.model.ProposalType;
+import twila.credicarro.proposals.model.SellerCompany;
+import twila.credicarro.proposals.model.SellerCompanyDetails;
+import twila.credicarro.proposals.model.SellerDecision;
+import twila.credicarro.proposals.model.SellerDepositAccount;
+import twila.credicarro.proposals.model.SellerInfo;
+import twila.credicarro.proposals.model.SellerNotificationRequest;
+import twila.credicarro.proposals.model.SellerPersonType;
 import twila.credicarro.proposals.model.StepSituation;
 import twila.credicarro.proposals.model.VehicleDetails;
 import twila.credicarro.support.ApiTestSupport;
@@ -253,5 +262,155 @@ class ProposalsClientWireMockTest extends ApiTestSupport {
                 .satisfies(ex -> assertThat(((CredicarroApiException) ex).getErrorCode()).isEqualTo("Idempotency.KeyConflict"));
 
         server.verify(1, postRequestedFor(urlEqualTo(url)));
+    }
+
+    @Test
+    void getMapsTheIntermediationSeller() {
+        server.stubFor(get(urlEqualTo(path("v2/proposal/" + Fixtures.PROPOSAL_ID))).willReturn(jsonResponse(200, Fixtures.proposalV2Intermediation())));
+
+        ProposalDetails details = client.proposals().get(proposalId);
+
+        assertThat(details.isIntermediation()).isTrue();
+        ProposalSellerState seller = details.getSeller();
+        assertThat(seller.getDocument()).isEqualTo("11222333000181");
+        assertThat(seller.getPersonType()).isEqualTo(SellerPersonType.COMPANY);
+        assertThat(seller.getPersonTypeName()).isEqualTo("JURIDICA");
+        assertThat(seller.getCnpj()).isEqualTo("11222333000181");
+        assertThat(seller.getDecision()).isEqualTo(SellerDecision.ACCEPTED);
+        assertThat(seller.getDecisionName()).isEqualTo("ACEITO");
+        assertThat(seller.getDecisionDate().getOffset().getTotalSeconds()).isEqualTo(-3 * 3600);
+        assertThat(seller.getBiometryLink()).isNull();
+        assertThat(seller.getBiometry()).isEqualTo(BiometryStatus.NOT_STARTED);
+        assertThat(seller.getActiveStep().getStep()).isEqualTo(ProposalStep.COMPANY_DETAILS);
+        assertThat(seller.getCompletedSteps().get(0).getStep()).isEqualTo(ProposalStep.SELLER_ACCEPTANCE);
+        assertThat(seller.getDocuments().get(0).getType()).isEqualTo(DocumentType.CNPJ_CARD);
+        assertThat(seller.getCompany()).isEqualTo(new SellerCompanyDetails("Loja Exemplo LTDA", "Loja Exemplo", "11222333000181", "2020-01-01"));
+
+        assertThat(details.getPendingActions()).extracting(PendingAction::getKind)
+                .containsExactly(PendingActionKind.SEND_DOCUMENTS, PendingActionKind.SEND_SELLER_COMPANY);
+    }
+
+    @Test
+    void proposalWithoutIntermediationFieldIsNotAnIntermediation() {
+        server.stubFor(get(urlEqualTo(path("v2/proposal/" + Fixtures.PROPOSAL_ID))).willReturn(jsonResponse(200, Fixtures.proposalV2())));
+
+        assertThat(client.proposals().get(proposalId).isIntermediation()).isFalse();
+    }
+
+    @Test
+    void requestSellerNotificationPostsThePersonTypeAndContactsAndAccepts202() {
+        String url = path("v2/proposal/" + Fixtures.PROPOSAL_ID + "/seller/notification");
+        server.stubFor(post(urlEqualTo(url)).willReturn(aResponse().withStatus(202)));
+
+        client.proposals().requestSellerNotification(proposalId, SellerNotificationRequest.builder()
+                .personType(SellerPersonType.INDIVIDUAL).email("vendedor@exemplo.com").phoneNumber("+55 (11) 99999-9999").build());
+
+        server.verify(postRequestedFor(urlEqualTo(url)).withoutHeader("Idempotency-Key").withRequestBody(
+                equalToJson(json("{'tipo_pessoa':'FISICA','email':'vendedor@exemplo.com','celular':'+55 (11) 99999-9999'}"))));
+    }
+
+    @Test
+    void sendSellerPostsTheIndividualSellerAndAccepts201() {
+        String url = path("v2/proposal/" + Fixtures.PROPOSAL_ID + "/seller");
+        server.stubFor(post(urlEqualTo(url)).willReturn(aResponse().withStatus(201)));
+
+        client.proposals().sendSeller(proposalId, SellerInfo.builder().personType(SellerPersonType.INDIVIDUAL).name("Maria da Silva")
+                .cpf("98765432100").email("vendedor@exemplo.com").phoneNumber("+55 (11) 99999-9999").build());
+
+        server.verify(postRequestedFor(urlEqualTo(url)).withoutHeader("Idempotency-Key").withRequestBody(
+                equalToJson(json("{'tipo_pessoa':'FISICA','nome':'Maria da Silva','cpf':'98765432100','email':'vendedor@exemplo.com',"
+                        + "'celular':'+55 (11) 99999-9999'}"))));
+    }
+
+    @Test
+    void sendSellerPostsTheCompanySellerWithoutCpf() {
+        String url = path("v2/proposal/" + Fixtures.PROPOSAL_ID + "/seller");
+        server.stubFor(post(urlEqualTo(url)).willReturn(aResponse().withStatus(201)));
+
+        client.proposals().sendSeller(proposalId, SellerInfo.builder().personType(SellerPersonType.COMPANY).name("Loja Exemplo LTDA")
+                .cnpj("11222333000181").email("contato@exemplo.com").phoneNumber("+55 (11) 99999-9999").build());
+
+        server.verify(postRequestedFor(urlEqualTo(url)).withRequestBody(
+                equalToJson(json("{'tipo_pessoa':'JURIDICA','nome':'Loja Exemplo LTDA','cnpj':'11222333000181','email':'contato@exemplo.com',"
+                        + "'celular':'+55 (11) 99999-9999'}"))));
+    }
+
+    @Test
+    void sendSellerValidatesTheDocumentOfThePersonTypeBeforeSending() {
+        SellerInfo.SellerInfoBuilder base = SellerInfo.builder().name("Maria").email("v@exemplo.com").phoneNumber("+55 (11) 99999-9999");
+
+        assertThatThrownBy(() -> client.proposals().sendSeller(proposalId, base.personType(SellerPersonType.INDIVIDUAL).cnpj("11222333000181").build()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("cpf");
+        assertThatThrownBy(() -> client.proposals().sendSeller(proposalId, base.personType(SellerPersonType.COMPANY).cnpj(" ").cpf("98765432100").build()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("cnpj");
+        assertThatThrownBy(() -> client.proposals().sendSeller(proposalId, base.personType(SellerPersonType.UNKNOWN).build()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> client.proposals().sendSeller(proposalId, base.personType(null).build()))
+                .isInstanceOf(NullPointerException.class);
+
+        server.verify(0, postRequestedFor(urlEqualTo(path("v2/proposal/" + Fixtures.PROPOSAL_ID + "/seller"))));
+    }
+
+    @Test
+    void sendSellerSurfacesTheBusinessRule() {
+        server.stubFor(post(urlEqualTo(path("v2/proposal/" + Fixtures.PROPOSAL_ID + "/seller"))).willReturn(jsonResponse(422,
+                "{'tipo':'Seller.Integration.AccountRequired','titulo':'Regra de negócio não atendida','status':422}")));
+
+        assertThatThrownBy(() -> client.proposals().sendSeller(proposalId, SellerInfo.builder().personType(SellerPersonType.INDIVIDUAL)
+                .name("Maria").cpf("98765432100").email("v@exemplo.com").phoneNumber("+55 (11) 99999-9999").build()))
+                .isInstanceOf(CredicarroBusinessRuleException.class)
+                .satisfies(ex -> assertThat(((CredicarroBusinessRuleException) ex).getErrorCode()).isEqualTo("Seller.Integration.AccountRequired"));
+    }
+
+    @Test
+    void sendSellerDecisionPostsTheDecisionName() {
+        String url = path("v2/proposal/" + Fixtures.PROPOSAL_ID + "/seller/decision");
+        server.stubFor(post(urlEqualTo(url)).willReturn(aResponse().withStatus(204)));
+
+        client.proposals().sendSellerDecision(proposalId, SellerDecision.ACCEPTED);
+        client.proposals().sendSellerDecision(proposalId, SellerDecision.REJECTED);
+
+        server.verify(postRequestedFor(urlEqualTo(url)).withRequestBody(equalToJson(json("{'decisao':'ACEITO'}"))));
+        server.verify(postRequestedFor(urlEqualTo(url)).withRequestBody(equalToJson(json("{'decisao':'RECUSADO'}"))));
+    }
+
+    @Test
+    void sendSellerDecisionRejectsInformedAndUnknown() {
+        assertThatThrownBy(() -> client.proposals().sendSellerDecision(proposalId, SellerDecision.INFORMED)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> client.proposals().sendSellerDecision(proposalId, SellerDecision.UNKNOWN)).isInstanceOf(IllegalArgumentException.class);
+
+        server.verify(0, postRequestedFor(urlEqualTo(path("v2/proposal/" + Fixtures.PROPOSAL_ID + "/seller/decision"))));
+    }
+
+    @Test
+    void sendSellerDepositAccountPostsTheHolderDocument() {
+        String url = path("v2/proposal/" + Fixtures.PROPOSAL_ID + "/seller/deposit-account");
+        server.stubFor(post(urlEqualTo(url)).willReturn(aResponse().withStatus(204)));
+
+        client.proposals().sendSellerDepositAccount(proposalId, SellerDepositAccount.builder().holderDocument("11222333000181").bankCode("001")
+                .branch("1234").branchDigit("X").accountNumber("123456").accountDigit("7").accountType(DepositAccountType.CHECKING).build());
+
+        server.verify(postRequestedFor(urlEqualTo(url)).withoutHeader("Idempotency-Key").withRequestBody(
+                equalToJson(json("{'documentoTitular':'11222333000181','codigoBanco':'001','agencia':'1234','digitoAgencia':'X','conta':'123456',"
+                        + "'digitoConta':'7','tipoConta':'CORRENTE'}"))));
+    }
+
+    @Test
+    void sendSellerCompanyPostsTheCompanyWithTheIsoOpeningDate() {
+        String url = path("v2/proposal/" + Fixtures.PROPOSAL_ID + "/seller/company");
+        server.stubFor(post(urlEqualTo(url)).willReturn(aResponse().withStatus(204)));
+
+        client.proposals().sendSellerCompany(proposalId, SellerCompany.builder().legalName("Loja Exemplo LTDA").tradeName("Loja Exemplo")
+                .cnpj("11222333000181").email("contato@exemplo.com").phoneNumber("+55 (11) 99999-9999").openingDate(LocalDate.of(2020, 1, 1)).build());
+
+        server.verify(postRequestedFor(urlEqualTo(url)).withoutHeader("Idempotency-Key").withRequestBody(
+                equalToJson(json("{'razao_social':'Loja Exemplo LTDA','nome_fantasia':'Loja Exemplo','cnpj':'11222333000181',"
+                        + "'email':'contato@exemplo.com','telefone':'+55 (11) 99999-9999','data_abertura':'2020-01-01'}"))));
+    }
+
+    @Test
+    void sendSellerCompanyRequiresTheOpeningDate() {
+        assertThatThrownBy(() -> client.proposals().sendSellerCompany(proposalId, SellerCompany.builder().cnpj("11222333000181").build()))
+                .isInstanceOf(NullPointerException.class).hasMessageContaining("openingDate");
     }
 }

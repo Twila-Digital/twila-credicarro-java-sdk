@@ -8,6 +8,11 @@ import twila.credicarro.proposals.model.DepositAccount;
 import twila.credicarro.proposals.model.ProposalDetails;
 import twila.credicarro.proposals.model.ProposalDocumentUpload;
 import twila.credicarro.proposals.model.ProposalSummary;
+import twila.credicarro.proposals.model.SellerCompany;
+import twila.credicarro.proposals.model.SellerDecision;
+import twila.credicarro.proposals.model.SellerDepositAccount;
+import twila.credicarro.proposals.model.SellerInfo;
+import twila.credicarro.proposals.model.SellerNotificationRequest;
 import twila.credicarro.proposals.model.VehicleDetails;
 
 /**
@@ -61,4 +66,35 @@ public interface ProposalsClient {
      * <b>nova</b> chave.
      */
     void uploadDocument(UUID proposalId, ProposalDocumentUpload upload, String idempotencyKey);
+
+    /**
+     * Pede à Credicarro que convide o vendedor da intermediação ({@code POST v2/proposal/:id/seller/notification},
+     * {@code 202}). Aceito com notificação pela Credicarro, na etapa {@code NOTIFICACAO_VENDEDOR} (3) da loja.
+     */
+    void requestSellerNotification(UUID proposalId, SellerNotificationRequest request);
+
+    /**
+     * Informa o vendedor da intermediação ({@code POST v2/proposal/:id/seller}, {@code 201}), na etapa
+     * {@code NOTIFICACAO_VENDEDOR} (3) da loja. {@code cpf} é obrigatório para pessoa física e {@code cnpj} para lojista.
+     */
+    void sendSeller(UUID proposalId, SellerInfo seller);
+
+    /**
+     * Registra o aceite ou a recusa do vendedor ({@code POST v2/proposal/:id/seller/decision}, {@code 204}). Só na
+     * notificação própria, na etapa {@code ACEITE_VENDEDOR} (13) do vendedor. Aceita {@link SellerDecision#ACCEPTED} ou
+     * {@link SellerDecision#REJECTED}.
+     */
+    void sendSellerDecision(UUID proposalId, SellerDecision decision);
+
+    /**
+     * Envia a conta de recebimento do vendedor ({@code POST v2/proposal/:id/seller/deposit-account}, {@code 204}), na
+     * etapa {@code CONTA_RECEBIMENTO} (5) do vendedor. Enviar de novo substitui a conta anterior.
+     */
+    void sendSellerDepositAccount(UUID proposalId, SellerDepositAccount account);
+
+    /**
+     * Envia os dados da empresa do vendedor lojista ({@code POST v2/proposal/:id/seller/company}, {@code 204}), na etapa
+     * {@code DADOS_EMPRESA} (14) do vendedor.
+     */
+    void sendSellerCompany(UUID proposalId, SellerCompany company);
 }

@@ -13,9 +13,12 @@ public final class PendingActions {
     }
 
     /**
-     * Só participantes cujo responsável pela ação é {@link ActionOwner#INTEGRATOR}: etapa 6 gera SEND_DOCUMENTS
-     * (documentos PENDING); 7 gera CORRECT_DOCUMENTS (documentos INVALID); 8 gera SEND_VEHICLE_DETAILS; 5 gera
-     * SEND_DEPOSIT_ACCOUNT.
+     * Ações por participante conforme o "próximo passo por etapa" da documentação. Com responsável
+     * {@link ActionOwner#INTEGRATOR}: etapa 6 gera SEND_DOCUMENTS (documentos PENDING); 7 gera CORRECT_DOCUMENTS
+     * (documentos INVALID); 8 gera SEND_VEHICLE_DETAILS; 5 gera SEND_DEPOSIT_ACCOUNT no comprador e
+     * SEND_SELLER_DEPOSIT_ACCOUNT no vendedor; 3 na loja gera NOTIFY_SELLER; 14 no vendedor gera SEND_SELLER_COMPANY.
+     * A etapa 13 do vendedor com responsável {@link ActionOwner#CUSTOMER} gera SEND_SELLER_DECISION, que só se aplica na
+     * notificação própria (a API não expõe o modo de notificação).
      */
     public static List<PendingAction> of(ProposalParticipantState buyer, ProposalParticipantState seller, ProposalParticipantState store) {
         List<PendingAction> actions = new ArrayList<>();
@@ -32,29 +35,44 @@ public final class PendingActions {
             return;
 
         ProposalActiveStep active = state.getActiveStep();
+
+        if (participant == ProposalParticipant.SELLER && active.getStep() == ProposalStep.SELLER_ACCEPTANCE
+                && active.getActionOwner() == ActionOwner.CUSTOMER) {
+            actions.add(withoutDocuments(participant, active.getStep(), PendingActionKind.SEND_SELLER_DECISION));
+            return;
+        }
+
         if (active.getActionOwner() != ActionOwner.INTEGRATOR)
             return;
 
-        switch (active.getStep()) {
+        PendingAction action = integratorAction(participant, state, active.getStep());
+        if (action != null)
+            actions.add(action);
+    }
+
+    private static PendingAction integratorAction(ProposalParticipant participant, ProposalParticipantState state, ProposalStep step) {
+        switch (step) {
             case DOCUMENT_SUBMISSION:
-                actions.add(new PendingAction(participant, active.getStep(), PendingActionKind.SEND_DOCUMENTS,
-                        typesWithStatus(state, DocumentStatus.PENDING)));
-                break;
+                return new PendingAction(participant, step, PendingActionKind.SEND_DOCUMENTS, typesWithStatus(state, DocumentStatus.PENDING));
             case DOCUMENT_CORRECTION:
-                actions.add(new PendingAction(participant, active.getStep(), PendingActionKind.CORRECT_DOCUMENTS,
-                        typesWithStatus(state, DocumentStatus.INVALID)));
-                break;
+                return new PendingAction(participant, step, PendingActionKind.CORRECT_DOCUMENTS, typesWithStatus(state, DocumentStatus.INVALID));
             case VEHICLE_DETAILS:
-                actions.add(new PendingAction(participant, active.getStep(), PendingActionKind.SEND_VEHICLE_DETAILS,
-                        Collections.<DocumentType>emptyList()));
-                break;
+                return withoutDocuments(participant, step, PendingActionKind.SEND_VEHICLE_DETAILS);
             case DEPOSIT_ACCOUNT:
-                actions.add(new PendingAction(participant, active.getStep(), PendingActionKind.SEND_DEPOSIT_ACCOUNT,
-                        Collections.<DocumentType>emptyList()));
-                break;
+                return withoutDocuments(participant, step, participant == ProposalParticipant.SELLER
+                        ? PendingActionKind.SEND_SELLER_DEPOSIT_ACCOUNT
+                        : PendingActionKind.SEND_DEPOSIT_ACCOUNT);
+            case SELLER_NOTIFICATION:
+                return participant == ProposalParticipant.STORE ? withoutDocuments(participant, step, PendingActionKind.NOTIFY_SELLER) : null;
+            case COMPANY_DETAILS:
+                return participant == ProposalParticipant.SELLER ? withoutDocuments(participant, step, PendingActionKind.SEND_SELLER_COMPANY) : null;
             default:
-                break;
+                return null;
         }
+    }
+
+    private static PendingAction withoutDocuments(ProposalParticipant participant, ProposalStep step, PendingActionKind kind) {
+        return new PendingAction(participant, step, kind, Collections.<DocumentType>emptyList());
     }
 
     private static List<DocumentType> typesWithStatus(ProposalParticipantState state, DocumentStatus status) {

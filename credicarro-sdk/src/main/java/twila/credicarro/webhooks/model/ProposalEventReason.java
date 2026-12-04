@@ -10,6 +10,8 @@ public enum ProposalEventReason implements NamedWireEnum {
     STATUS_CHANGED("STATUS_ALTERADO"),
     STEPS_CHANGED("ETAPAS_ALTERADAS"),
     DOCUMENTS_CHANGED("DOCUMENTOS_ALTERADOS"),
+    SELLER_ACCEPTED("VENDEDOR_ACEITOU"),
+    SELLER_REJECTED("VENDEDOR_RECUSOU"),
     UNKNOWN("");
 
     private final String value;

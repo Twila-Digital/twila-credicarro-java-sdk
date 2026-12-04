@@ -13,6 +13,8 @@ import twila.credicarro.proposals.model.ProposalParticipant;
 import twila.credicarro.proposals.model.ProposalStatus;
 import twila.credicarro.proposals.model.ProposalStep;
 import twila.credicarro.proposals.model.ProposalType;
+import twila.credicarro.proposals.model.SellerDecision;
+import twila.credicarro.proposals.model.SellerPersonType;
 import twila.credicarro.proposals.model.StepSituation;
 import twila.credicarro.simulations.model.SimulationType;
 import twila.credicarro.webhooks.model.ProposalEventReason;
@@ -26,6 +28,8 @@ class EnumMappingTest {
     void mapsKnownWireValues() {
         assertThat(ProposalStatus.fromWireValue(6)).isEqualTo(ProposalStatus.COMPLETED);
         assertThat(ProposalStep.fromWireValue(8)).isEqualTo(ProposalStep.VEHICLE_DETAILS);
+        assertThat(ProposalStep.fromWireValue(13)).isEqualTo(ProposalStep.SELLER_ACCEPTANCE);
+        assertThat(ProposalStep.fromWireValue(14)).isEqualTo(ProposalStep.COMPANY_DETAILS);
         assertThat(StepSituation.fromWireValue(4)).isEqualTo(StepSituation.PENDING_CORRECTION);
         assertThat(ActionOwner.fromWireValue(2)).isEqualTo(ActionOwner.INTEGRATOR);
         assertThat(BiometryStatus.fromWireValue(3)).isEqualTo(BiometryStatus.APPROVED);
@@ -93,6 +97,14 @@ class EnumMappingTest {
         assertThat(ProposalEventReason.fromWireName("ETAPAS_ALTERADAS")).isEqualTo(ProposalEventReason.STEPS_CHANGED);
         assertThat(ProposalEventReason.fromWireName("NOVO")).isEqualTo(ProposalEventReason.UNKNOWN);
         assertThat(ProposalEventReason.fromWireName(null)).isEqualTo(ProposalEventReason.UNKNOWN);
+        assertThat(ProposalEventReason.fromWireName("VENDEDOR_ACEITOU")).isEqualTo(ProposalEventReason.SELLER_ACCEPTED);
+        assertThat(ProposalEventReason.fromWireName("VENDEDOR_RECUSOU")).isEqualTo(ProposalEventReason.SELLER_REJECTED);
+        assertThat(SellerPersonType.fromWireName("FISICA")).isEqualTo(SellerPersonType.INDIVIDUAL);
+        assertThat(SellerPersonType.fromWireName("JURIDICA")).isEqualTo(SellerPersonType.COMPANY);
+        assertThat(SellerPersonType.fromWireName("OUTRO")).isEqualTo(SellerPersonType.UNKNOWN);
+        assertThat(SellerDecision.fromWireName("INFORMADO")).isEqualTo(SellerDecision.INFORMED);
+        assertThat(SellerDecision.ACCEPTED.wireName()).isEqualTo("ACEITO");
+        assertThat(SellerDecision.REJECTED.wireName()).isEqualTo("RECUSADO");
     }
 
     @Test

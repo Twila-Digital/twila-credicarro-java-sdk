@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 import twila.credicarro.internal.generated.proposal.ProposalV2ParticipantWire;
+import twila.credicarro.internal.generated.proposal.ProposalV2SellerWire;
 import twila.credicarro.internal.generated.proposal.ProposalV2StoreWire;
 
 /**
@@ -35,7 +36,7 @@ public final class ProposalWebhookEventWire {
     public ProposalV2ParticipantWire comprador;
 
     @JsonProperty("vendedor")
-    public ProposalV2ParticipantWire vendedor;
+    public ProposalV2SellerWire vendedor;
 
     @JsonProperty("loja")
     public ProposalV2StoreWire loja;

@@ -2,6 +2,7 @@ package twila.credicarro.proposals.model;
 
 import java.util.List;
 import lombok.Value;
+import lombok.experimental.NonFinal;
 import twila.credicarro.internal.util.Masking;
 
 /**
@@ -9,6 +10,7 @@ import twila.credicarro.internal.util.Masking;
  * CNPJ (loja). {@code biometry} só vem para comprador/vendedor.
  */
 @Value
+@NonFinal
 public class ProposalParticipantState {
     String document;
     BiometryStatus biometry;

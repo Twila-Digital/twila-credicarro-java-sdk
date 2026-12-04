@@ -38,6 +38,11 @@ import twila.credicarro.internal.generated.proposal.DocumentUploadRequestWire;
 import twila.credicarro.internal.generated.proposal.ProposalIdResponseWire;
 import twila.credicarro.internal.generated.proposal.ProposalV2Wire;
 import twila.credicarro.internal.generated.proposal.ProposalWire;
+import twila.credicarro.internal.generated.proposal.SellerCompanyRequestWire;
+import twila.credicarro.internal.generated.proposal.SellerDecisionRequestWire;
+import twila.credicarro.internal.generated.proposal.SellerDepositAccountRequestWire;
+import twila.credicarro.internal.generated.proposal.SellerNotificationRequestWire;
+import twila.credicarro.internal.generated.proposal.SellerRequestWire;
 import twila.credicarro.internal.generated.proposal.VehicleDetailRequestWire;
 import twila.credicarro.internal.generated.simulation.CreateFinancingSimulationRequestWire;
 import twila.credicarro.internal.generated.simulation.CreateRefinancingSimulationRequestWire;
@@ -55,8 +60,11 @@ import twila.credicarro.internal.http.Routes;
 import twila.credicarro.internal.idempotency.IdempotencyClassifier;
 import twila.credicarro.proposals.model.DepositAccountType;
 import twila.credicarro.proposals.model.ProposalParticipant;
+import twila.credicarro.proposals.model.ProposalStep;
 import twila.credicarro.proposals.model.ProposalStatus;
 import twila.credicarro.proposals.model.ProposalType;
+import twila.credicarro.proposals.model.SellerDecision;
+import twila.credicarro.proposals.model.SellerPersonType;
 import twila.credicarro.serialization.EnumMapping;
 import twila.credicarro.simulations.model.SimulationType;
 
@@ -130,6 +138,11 @@ class WireContractTests {
                 new Operation("POST", Routes.V2_PROPOSAL_VEHICLE_DETAIL, VehicleDetailRequestWire.class, null, "204", null),
                 new Operation("POST", Routes.V2_PROPOSAL_DEPOSIT_ACCOUNT, DepositAccountRequestWire.class, null, "204", null),
                 new Operation("POST", Routes.V2_PROPOSAL_DOCUMENT, DocumentUploadRequestWire.class, null, "204", null),
+                new Operation("POST", Routes.V2_PROPOSAL_SELLER_NOTIFICATION, SellerNotificationRequestWire.class, null, "202", null),
+                new Operation("POST", Routes.V2_PROPOSAL_SELLER, SellerRequestWire.class, null, "201", null),
+                new Operation("POST", Routes.V2_PROPOSAL_SELLER_DECISION, SellerDecisionRequestWire.class, null, "204", null),
+                new Operation("POST", Routes.V2_PROPOSAL_SELLER_DEPOSIT_ACCOUNT, SellerDepositAccountRequestWire.class, null, "204", null),
+                new Operation("POST", Routes.V2_PROPOSAL_SELLER_COMPANY, SellerCompanyRequestWire.class, null, "204", null),
 
                 new Operation("POST", Routes.WEBHOOKS, CreateWebhookRequestWire.class, CreateWebhookResponseWire.class, "201", null),
                 new Operation("GET", Routes.WEBHOOKS, null, PagedResultWire.class, "200", WebhookWire.class, PAGING_QUERY),
@@ -278,6 +291,28 @@ class WireContractTests {
         JsonNode document = openApi.path("paths").path("/v2/proposal/{propostaId}/document").path("post").path("requestBody")
                 .path("content").path("application/json").path("schema").path("properties").path("participante");
         assertEnumCovered(document, ProposalParticipant.class);
+
+        assertEnumCovered(schemas.path("ProposalV2Seller").path("properties").path("tipo_pessoa"), SellerPersonType.class);
+        assertEnumCovered(schemas.path("ProposalV2Seller").path("properties").path("decisao"), SellerDecision.class);
+        assertEnumCovered(requestProperty(openApi, "/v2/proposal/{propostaId}/seller/notification", "tipo_pessoa"), SellerPersonType.class);
+        assertEnumCovered(requestProperty(openApi, "/v2/proposal/{propostaId}/seller", "tipo_pessoa"), SellerPersonType.class);
+        assertEnumCovered(requestProperty(openApi, "/v2/proposal/{propostaId}/seller/decision", "decisao"), SellerDecision.class);
+        assertEnumCovered(requestProperty(openApi, "/v2/proposal/{propostaId}/seller/deposit-account", "tipoConta"), DepositAccountType.class);
+    }
+
+    @Test
+    void everyDocumentedStepHasTheCodeOfItsPosition() {
+        JsonNode steps = OpenApiFixture.fetch().path("components").path("schemas").path("ProposalV2ActiveStep").path("properties")
+                .path("etapa").path("enum");
+
+        assertThat(steps.size()).as("etapas documentadas").isGreaterThan(0);
+        for (int code = 0; code < steps.size(); code++)
+            assertThat(ProposalStep.fromWireValue(code)).as("etapa %s (%d)", steps.get(code).asText(), code).isNotEqualTo(ProposalStep.UNKNOWN);
+    }
+
+    private static JsonNode requestProperty(JsonNode openApi, String path, String property) {
+        return openApi.path("paths").path(path).path("post").path("requestBody").path("content").path("application/json").path("schema")
+                .path("properties").path(property);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

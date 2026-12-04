@@ -20,6 +20,8 @@ public enum ProposalStep implements WireEnum {
     SIGNATURE(10),
     PAYMENT(11),
     PROPOSAL_COMPLETED(12),
+    SELLER_ACCEPTANCE(13),
+    COMPANY_DETAILS(14),
     UNKNOWN(-1);
 
     private final int value;

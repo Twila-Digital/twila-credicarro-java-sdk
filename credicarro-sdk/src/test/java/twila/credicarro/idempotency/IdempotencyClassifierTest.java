@@ -47,6 +47,20 @@ class IdempotencyClassifierTest {
         assertThat(IdempotencyClassifier.requiresAutomaticKey("POST", "v2/proposal/" + ID + "/vehicle-detail")).isFalse();
         assertThat(IdempotencyClassifier.isRetrySafe("POST", "v2/proposal/" + ID + "/vehicle-detail", false)).isTrue();
         assertThat(IdempotencyClassifier.isRetrySafe("POST", "v2/proposal/" + ID + "/deposit-account", false)).isTrue();
+        assertThat(IdempotencyClassifier.isRetrySafe("POST", "v2/proposal/" + ID + "/seller/deposit-account", false)).isTrue();
+    }
+
+    @Test
+    void sellerRoutesHaveNoKeyAndOnlyTheDepositAccountIsRetrySafe() {
+        for (String route : new String[] {"seller/notification", "seller", "seller/decision", "seller/deposit-account", "seller/company"}) {
+            assertThat(IdempotencyClassifier.requiresAutomaticKey("POST", "v2/proposal/" + ID + "/" + route)).as(route).isFalse();
+            assertThat(IdempotencyClassifier.acceptsIdempotencyKey("POST", "v2/proposal/" + ID + "/" + route)).as(route).isFalse();
+        }
+
+        assertThat(IdempotencyClassifier.isRetrySafe("POST", "v2/proposal/" + ID + "/seller/notification", false)).isFalse();
+        assertThat(IdempotencyClassifier.isRetrySafe("POST", "v2/proposal/" + ID + "/seller", false)).isFalse();
+        assertThat(IdempotencyClassifier.isRetrySafe("POST", "v2/proposal/" + ID + "/seller/decision", false)).isFalse();
+        assertThat(IdempotencyClassifier.isRetrySafe("POST", "v2/proposal/" + ID + "/seller/company", false)).isFalse();
     }
 
     @Test
