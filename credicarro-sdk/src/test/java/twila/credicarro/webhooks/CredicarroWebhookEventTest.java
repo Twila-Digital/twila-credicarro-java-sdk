@@ -11,8 +11,12 @@ import twila.credicarro.errors.CredicarroWebhookSignatureException;
 import twila.credicarro.proposals.model.ActionOwner;
 import twila.credicarro.proposals.model.DocumentStatus;
 import twila.credicarro.proposals.model.DocumentType;
+import twila.credicarro.proposals.model.PendingAction;
+import twila.credicarro.proposals.model.PendingActionKind;
 import twila.credicarro.proposals.model.ProposalStatus;
 import twila.credicarro.proposals.model.ProposalStep;
+import twila.credicarro.proposals.model.SellerDecision;
+import twila.credicarro.proposals.model.SellerPersonType;
 import twila.credicarro.support.Fixtures;
 import twila.credicarro.webhooks.model.ProposalEventReason;
 import twila.credicarro.webhooks.model.ProposalWebhookEvent;
@@ -231,6 +235,27 @@ class CredicarroWebhookEventTest {
         assertThatThrownBy(() -> CredicarroWebhookEvent.parse(BODY, null, SECRET)).isInstanceOf(CredicarroWebhookSignatureException.class);
         assertThatThrownBy(() -> CredicarroWebhookEvent.parse(BODY, HEADER, null)).isInstanceOf(CredicarroWebhookSignatureException.class);
         assertThatThrownBy(() -> CredicarroWebhookEvent.parse(BODY, HEADER, "")).isInstanceOf(CredicarroWebhookSignatureException.class);
+    }
+
+    @Test
+    void parsesTheSellerOfAnIntermediationAndTheSellerEventReasons() {
+        ProposalWebhookEvent event = CredicarroWebhookEvent.parseUnverified(Fixtures.webhookV2SellerAccepted());
+
+        assertThat(event.getEventReason()).isEqualTo(ProposalEventReason.SELLER_ACCEPTED);
+        assertThat(event.getStore()).isNull();
+        assertThat(event.getSeller().getDocument()).isEqualTo("98765432100");
+        assertThat(event.getSeller().getPersonType()).isEqualTo(SellerPersonType.INDIVIDUAL);
+        assertThat(event.getSeller().getDecision()).isEqualTo(SellerDecision.ACCEPTED);
+        assertThat(event.getSeller().getDecisionDate()).isNotNull();
+        assertThat(event.getSeller().getBiometryLink()).isEqualTo("https://onboarding.exemplo.com/sessao/def456");
+        assertThat(event.getSeller().getCompany()).isNull();
+        assertThat(event.getSeller().getActiveStep().getStep()).isEqualTo(ProposalStep.DEPOSIT_ACCOUNT);
+        assertThat(event.getPendingActions()).extracting(PendingAction::getKind)
+                .containsExactly(PendingActionKind.SEND_DOCUMENTS, PendingActionKind.SEND_SELLER_DEPOSIT_ACCOUNT);
+        assertThat(event.toString()).doesNotContain("98765432100").doesNotContain("sessao/def456");
+
+        String rejected = Fixtures.webhookV2SellerAccepted().replace("VENDEDOR_ACEITOU", "VENDEDOR_RECUSOU");
+        assertThat(CredicarroWebhookEvent.parseUnverified(rejected).getEventReason()).isEqualTo(ProposalEventReason.SELLER_REJECTED);
     }
 
     @Test

@@ -32,10 +32,15 @@ import twila.credicarro.customers.model.ProfessionalData;
 import twila.credicarro.customers.model.UpsertCustomerRequest;
 import twila.credicarro.errors.CredicarroApiException;
 import twila.credicarro.errors.CredicarroTimeoutException;
+import twila.credicarro.proposals.model.DepositAccountType;
 import twila.credicarro.proposals.model.DocumentFile;
 import twila.credicarro.proposals.model.DocumentType;
 import twila.credicarro.proposals.model.ProposalDocumentUpload;
 import twila.credicarro.proposals.model.ProposalParticipant;
+import twila.credicarro.proposals.model.SellerDecision;
+import twila.credicarro.proposals.model.SellerDepositAccount;
+import twila.credicarro.proposals.model.SellerNotificationRequest;
+import twila.credicarro.proposals.model.SellerPersonType;
 import twila.credicarro.proposals.model.VehicleDetails;
 import twila.credicarro.support.ApiTestSupport;
 import twila.credicarro.support.Fixtures;
@@ -248,6 +253,43 @@ class RetrySafetyWireMockTest extends ApiTestSupport {
         List<LoggedRequest> sent = server.findAll(postRequestedFor(urlEqualTo(url)));
         assertThat(sent).hasSize(2);
         assertThat(sent.get(0).containsHeader("Idempotency-Key")).isFalse();
+    }
+
+    @Test
+    void sellerDepositAccountHasReplacementSemanticsAndIsRetried() {
+        String url = path("v2/proposal/" + Fixtures.PROPOSAL_ID + "/seller/deposit-account");
+        failOnceThenSucceed("seller-account", post(urlEqualTo(url)), 503, post(urlEqualTo(url)), aResponse().withStatus(204));
+
+        client.proposals().sendSellerDepositAccount(proposalId, SellerDepositAccount.builder().holderDocument("98765432100").bankCode("001")
+                .branch("1234").branchDigit("5").accountNumber("123456").accountDigit("7").accountType(DepositAccountType.CHECKING).build());
+
+        List<LoggedRequest> sent = server.findAll(postRequestedFor(urlEqualTo(url)));
+        assertThat(sent).hasSize(2);
+        assertThat(sent.get(0).containsHeader("Idempotency-Key")).isFalse();
+    }
+
+    @Test
+    void sellerNotificationIsNeverRetried() {
+        String url = path("v2/proposal/" + Fixtures.PROPOSAL_ID + "/seller/notification");
+        server.stubFor(post(urlEqualTo(url)).willReturn(aResponse().withStatus(503)));
+
+        assertThatThrownBy(() -> client.proposals().requestSellerNotification(proposalId, SellerNotificationRequest.builder()
+                .personType(SellerPersonType.INDIVIDUAL).email("vendedor@exemplo.com").phoneNumber("+55 (11) 99999-9999").build()))
+                .isInstanceOf(CredicarroApiException.class);
+
+        List<LoggedRequest> sent = server.findAll(postRequestedFor(urlEqualTo(url)));
+        assertThat(sent).hasSize(1);
+        assertThat(sent.get(0).containsHeader("Idempotency-Key")).isFalse();
+    }
+
+    @Test
+    void sellerDecisionIsNeverRetried() {
+        String url = path("v2/proposal/" + Fixtures.PROPOSAL_ID + "/seller/decision");
+        server.stubFor(post(urlEqualTo(url)).willReturn(aResponse().withStatus(503)));
+
+        assertThatThrownBy(() -> client.proposals().sendSellerDecision(proposalId, SellerDecision.ACCEPTED)).isInstanceOf(CredicarroApiException.class);
+
+        server.verify(1, postRequestedFor(urlEqualTo(url)));
     }
 
     @Test

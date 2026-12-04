@@ -63,6 +63,46 @@ public final class Fixtures {
                 + "}");
     }
 
+    private static final String SELLER_COMPANY = "'vendedor':{"
+            + "'enum_biometria':0,'biometria':'NAO_INICIADA',"
+            + "'status_ativo':{'enum_etapa':14,'etapa':'DADOS_EMPRESA','enum_situacao':1,'situacao':'AGUARDANDO_ENVIO',"
+            + "'enum_responsavel_acao':2,'responsavel_acao':'INTEGRADOR'},"
+            + "'etapas_concluidas':[{'enum_etapa':13,'etapa':'ACEITE_VENDEDOR','data':'2026-10-12T15:10:00-03:00'}],"
+            + "'documentos':[{'enum_tipo':11,'tipo':'CARTAO_CNPJ','enum_status':0,'status':'RECEBIDO'}],"
+            + "'tipo_pessoa':'JURIDICA','cnpj':'11222333000181','decisao':'ACEITO','data_decisao':'2026-10-12T15:10:00-03:00',"
+            + "'empresa':{'razao_social':'Loja Exemplo LTDA','nome_fantasia':'Loja Exemplo','cnpj':'11222333000181','data_abertura':'2020-01-01'}}";
+
+    /**
+     * Resposta de {@code GET v2/proposal/{id}} de uma intermediação: vendedor lojista em DADOS_EMPRESA.
+     */
+    public static String proposalV2Intermediation() {
+        return json("{"
+                + "'id_proposta':'" + PROPOSAL_ID + "','numero':171020250002,'id_simulacao':'" + SIMULATION_ID + "',"
+                + "'enum_status':2,'status':'APROVADA','tipo':'Financing','data_criacao':'2026-10-12T14:05:08.984-03:00',"
+                + "'comprador':{'cpf':'12345678909','enum_biometria':0,'biometria':'NAO_INICIADA',"
+                + "'status_ativo':" + ACTIVE_DOCUMENT_SUBMISSION + ",'etapas_concluidas':[],'documentos':[]},"
+                + SELLER_COMPANY + ","
+                + "'loja':{'cnpj':'99888777000166','status_ativo':{'enum_etapa':12,'etapa':'PROPOSTA_FINALIZADA','enum_situacao':3,"
+                + "'situacao':'EM_PROCESSAMENTO','enum_responsavel_acao':3,'responsavel_acao':'CREDICARRO'},'etapas_concluidas':[],'documentos':[]},"
+                + "'intermediacao':true}");
+    }
+
+    /**
+     * Payload do webhook v2 com o vendedor da intermediação ({@code VENDEDOR_ACEITOU}).
+     */
+    public static String webhookV2SellerAccepted() {
+        return json("{"
+                + "'id_proposta':'" + PROPOSAL_ID + "','enum_status':2,'status':'APROVADA','motivo_evento':'VENDEDOR_ACEITOU',"
+                + "'motivo_recusa':null,'data_evento':'2026-10-12T18:10:00.000+00:00',"
+                + "'comprador':{'cpf':'12345678909','status_ativo':" + ACTIVE_DOCUMENT_SUBMISSION + ",'etapas_concluidas':[],'documentos':[]},"
+                + "'loja':null,"
+                + "'vendedor':{'cpf':'98765432100','enum_biometria':1,'biometria':'SESSAO_CRIADA',"
+                + "'status_ativo':{'enum_etapa':5,'etapa':'CONTA_RECEBIMENTO','enum_situacao':1,'situacao':'AGUARDANDO_ENVIO',"
+                + "'enum_responsavel_acao':2,'responsavel_acao':'INTEGRADOR'},'etapas_concluidas':[],'documentos':[],"
+                + "'tipo_pessoa':'FISICA','cnpj':null,'decisao':'ACEITO','data_decisao':'2026-10-12T15:10:00-03:00',"
+                + "'link_biometria':'https://onboarding.exemplo.com/sessao/def456','empresa':null}}");
+    }
+
     /**
      * Payload do webhook v2 (v2/webhooks.mdx).
      */

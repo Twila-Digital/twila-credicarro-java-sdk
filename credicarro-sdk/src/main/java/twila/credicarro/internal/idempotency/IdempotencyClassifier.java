@@ -11,9 +11,10 @@ import java.util.regex.Pattern;
  *   <li>Chave automática: cadastro de cliente, endereço, dados profissionais, simulações e propostas (v1/v2) e envio
  *       de documento. <b>Nunca</b> em {@code POST v1/customer/unified}: com a chave a rota só cria (CPF existente
  *       retorna {@code 409 Cpf.CpfAlreadyAdded}); sem a chave ela faz upsert.</li>
- *   <li>Seguras de repetir: {@code GET}; token; {@code POST} com chave; dados do veículo e conta de recebimento
- *       (semântica de substituição); {@code PUT}/{@code DELETE} de webhook.</li>
- *   <li>Não seguras: {@code POST v1/webhook} e {@code POST v1/customer/unified} sem chave.</li>
+ *   <li>Seguras de repetir: {@code GET}; token; {@code POST} com chave; dados do veículo e contas de recebimento do
+ *       comprador e do vendedor (semântica de substituição); {@code PUT}/{@code DELETE} de webhook.</li>
+ *   <li>Não seguras: {@code POST v1/webhook}; notificação, informe, decisão e empresa do vendedor;
+ *       {@code POST v1/customer/unified} sem chave.</li>
  * </ul>
  */
 public final class IdempotencyClassifier {
@@ -26,7 +27,7 @@ public final class IdempotencyClassifier {
 
     private static final Pattern UNIFIED_ROUTE = Pattern.compile("^v1/customer/unified$");
 
-    private static final Pattern REPLACEMENT_ROUTES = Pattern.compile("^v2/proposal/[^/]+/(vehicle-detail|deposit-account)$");
+    private static final Pattern REPLACEMENT_ROUTES = Pattern.compile("^v2/proposal/[^/]+/(vehicle-detail|deposit-account|seller/deposit-account)$");
 
     private static final Pattern ACCESS_TOKEN_ROUTE = Pattern.compile("^v1/authentication/accesstoken$");
 

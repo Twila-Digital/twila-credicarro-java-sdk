@@ -5,6 +5,7 @@ import java.util.UUID;
 import lombok.Value;
 import twila.credicarro.internal.util.Masking;
 import twila.credicarro.proposals.model.ProposalParticipantState;
+import twila.credicarro.proposals.model.ProposalSellerState;
 import twila.credicarro.proposals.model.ProposalStatus;
 
 /**
@@ -22,7 +23,7 @@ public class ProposalWebhookEvent {
     String refusalReason;
     OffsetDateTime eventDate;
     ProposalParticipantState buyer;
-    ProposalParticipantState seller;
+    ProposalSellerState seller;
     ProposalParticipantState store;
     boolean isDetailed;
 

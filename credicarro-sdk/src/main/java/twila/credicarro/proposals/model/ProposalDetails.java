@@ -23,8 +23,9 @@ public class ProposalDetails {
     String refusalReason;
     String biometryLink;
     ProposalParticipantState buyer;
-    ProposalParticipantState seller;
+    ProposalSellerState seller;
     ProposalParticipantState store;
+    boolean intermediation;
 
     /**
      * Ações que o integrador precisa executar agora (ver {@link PendingActions#of}).
@@ -41,6 +42,6 @@ public class ProposalDetails {
         return Masking.describe("ProposalDetails", "id", id, "number", number, "simulationId", simulationId, "status", status,
                 "statusRaw", statusRaw, "statusName", statusName, "type", type, "createdAt", createdAt,
                 "refusalReason", Masking.mask(refusalReason), "biometryLink", Masking.mask(biometryLink),
-                "buyer", buyer, "seller", seller, "store", store);
+                "buyer", buyer, "seller", seller, "store", store, "intermediation", intermediation);
     }
 }

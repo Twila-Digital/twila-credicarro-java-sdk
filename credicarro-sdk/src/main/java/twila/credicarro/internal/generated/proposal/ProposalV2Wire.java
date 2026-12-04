@@ -42,8 +42,11 @@ public final class ProposalV2Wire {
     public ProposalV2ParticipantWire comprador;
 
     @JsonProperty("vendedor")
-    public ProposalV2ParticipantWire vendedor;
+    public ProposalV2SellerWire vendedor;
 
     @JsonProperty("loja")
     public ProposalV2StoreWire loja;
+
+    @JsonProperty("intermediacao")
+    public Boolean intermediacao;
 }

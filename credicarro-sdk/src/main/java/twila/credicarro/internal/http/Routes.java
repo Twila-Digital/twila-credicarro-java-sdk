@@ -34,6 +34,11 @@ public final class Routes {
     public static final String V2_PROPOSAL_VEHICLE_DETAIL = "v2/proposal/%s/vehicle-detail";
     public static final String V2_PROPOSAL_DEPOSIT_ACCOUNT = "v2/proposal/%s/deposit-account";
     public static final String V2_PROPOSAL_DOCUMENT = "v2/proposal/%s/document";
+    public static final String V2_PROPOSAL_SELLER_NOTIFICATION = "v2/proposal/%s/seller/notification";
+    public static final String V2_PROPOSAL_SELLER = "v2/proposal/%s/seller";
+    public static final String V2_PROPOSAL_SELLER_DECISION = "v2/proposal/%s/seller/decision";
+    public static final String V2_PROPOSAL_SELLER_DEPOSIT_ACCOUNT = "v2/proposal/%s/seller/deposit-account";
+    public static final String V2_PROPOSAL_SELLER_COMPANY = "v2/proposal/%s/seller/company";
 
     public static final String WEBHOOKS = "v1/webhook";
     public static final String WEBHOOK_BY_ID = "v1/webhook/%s";

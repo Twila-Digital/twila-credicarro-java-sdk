@@ -3,6 +3,7 @@ package twila.credicarro;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
@@ -18,7 +19,14 @@ import twila.credicarro.proposals.model.CreateProposalRequest;
 import twila.credicarro.proposals.model.DepositAccount;
 import twila.credicarro.proposals.model.DepositAccountType;
 import twila.credicarro.proposals.model.ProposalDetails;
+import twila.credicarro.proposals.model.ProposalSellerState;
 import twila.credicarro.proposals.model.ProposalSummary;
+import twila.credicarro.proposals.model.SellerCompany;
+import twila.credicarro.proposals.model.SellerDecision;
+import twila.credicarro.proposals.model.SellerDepositAccount;
+import twila.credicarro.proposals.model.SellerInfo;
+import twila.credicarro.proposals.model.SellerNotificationRequest;
+import twila.credicarro.proposals.model.SellerPersonType;
 import twila.credicarro.simulations.model.CreateFinancingSimulationRequest;
 import twila.credicarro.webhooks.model.CreateWebhookRequest;
 import twila.credicarro.webhooks.model.CreateWebhookResult;
@@ -77,8 +85,28 @@ class PiiMaskingTest {
                 .doesNotContain("12345678909").doesNotContain("ABC1D23");
         assertThat(new ProposalSummary(null, 1L, null, null, null, "x", "123.456.789-01", "987.654.321-00", null).toString())
                 .doesNotContain("123.456.789-01").doesNotContain("987.654.321-00").contains("***.456.789-**");
-        assertThat(new ProposalDetails(null, 1L, null, null, 0, "x", null, null, "motivo privado", "https://link/sessao-secreta", null, null, null).toString())
+        assertThat(new ProposalDetails(null, 1L, null, null, 0, "x", null, null, "motivo privado", "https://link/sessao-secreta", null, null, null, false).toString())
                 .doesNotContain("sessao-secreta").doesNotContain("motivo privado");
+    }
+
+    @Test
+    void sellerObjectsAreMasked() {
+        assertThat(SellerInfo.builder().personType(SellerPersonType.INDIVIDUAL).name("Maria da Silva").cpf("98765432100")
+                .email("vendedor@exemplo.com").phoneNumber("+55 (11) 99999-9999").build().toString())
+                .doesNotContain("Maria da Silva").doesNotContain("98765432100").doesNotContain("vendedor@exemplo.com")
+                .doesNotContain("99999-9999");
+        assertThat(SellerNotificationRequest.builder().personType(SellerPersonType.COMPANY).email("vendedor@exemplo.com")
+                .phoneNumber("+55 (11) 99999-9999").build().toString())
+                .doesNotContain("vendedor@exemplo.com").doesNotContain("99999-9999");
+        assertThat(SellerDepositAccount.builder().holderDocument("98765432100").bankCode("001").branch("1234").branchDigit("5")
+                .accountNumber("123456").accountDigit("7").accountType(DepositAccountType.CHECKING).build().toString())
+                .doesNotContain("98765432100").doesNotContain("123456");
+        assertThat(SellerCompany.builder().legalName("Loja Exemplo LTDA").cnpj("11222333000181").email("contato@exemplo.com")
+                .phoneNumber("+55 (11) 99999-9999").openingDate(LocalDate.of(2020, 1, 1)).build().toString())
+                .doesNotContain("contato@exemplo.com").doesNotContain("99999-9999");
+        assertThat(new ProposalSellerState("98765432100", null, null, null, null, null, null, SellerPersonType.INDIVIDUAL, "FISICA",
+                null, SellerDecision.ACCEPTED, "ACEITO", null, "https://link/sessao-vendedor", null).toString())
+                .doesNotContain("98765432100").doesNotContain("sessao-vendedor");
     }
 
     @Test

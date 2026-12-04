@@ -10,9 +10,16 @@ import twila.credicarro.internal.generated.proposal.ProposalV2ActiveStepWire;
 import twila.credicarro.internal.generated.proposal.ProposalV2CompletedStepWire;
 import twila.credicarro.internal.generated.proposal.ProposalV2DocumentWire;
 import twila.credicarro.internal.generated.proposal.ProposalV2ParticipantWire;
+import twila.credicarro.internal.generated.proposal.ProposalV2SellerCompanyWire;
+import twila.credicarro.internal.generated.proposal.ProposalV2SellerWire;
 import twila.credicarro.internal.generated.proposal.ProposalV2StoreWire;
 import twila.credicarro.internal.generated.proposal.ProposalV2Wire;
 import twila.credicarro.internal.generated.proposal.ProposalWire;
+import twila.credicarro.internal.generated.proposal.SellerCompanyRequestWire;
+import twila.credicarro.internal.generated.proposal.SellerDecisionRequestWire;
+import twila.credicarro.internal.generated.proposal.SellerDepositAccountRequestWire;
+import twila.credicarro.internal.generated.proposal.SellerNotificationRequestWire;
+import twila.credicarro.internal.generated.proposal.SellerRequestWire;
 import twila.credicarro.internal.generated.proposal.VehicleDetailRequestWire;
 import twila.credicarro.proposals.model.ActionOwner;
 import twila.credicarro.proposals.model.BiometryStatus;
@@ -26,10 +33,18 @@ import twila.credicarro.proposals.model.ProposalDetails;
 import twila.credicarro.proposals.model.ProposalDocumentState;
 import twila.credicarro.proposals.model.ProposalDocumentUpload;
 import twila.credicarro.proposals.model.ProposalParticipantState;
+import twila.credicarro.proposals.model.ProposalSellerState;
 import twila.credicarro.proposals.model.ProposalStatus;
 import twila.credicarro.proposals.model.ProposalStep;
 import twila.credicarro.proposals.model.ProposalSummary;
 import twila.credicarro.proposals.model.ProposalType;
+import twila.credicarro.proposals.model.SellerCompany;
+import twila.credicarro.proposals.model.SellerCompanyDetails;
+import twila.credicarro.proposals.model.SellerDecision;
+import twila.credicarro.proposals.model.SellerDepositAccount;
+import twila.credicarro.proposals.model.SellerInfo;
+import twila.credicarro.proposals.model.SellerNotificationRequest;
+import twila.credicarro.proposals.model.SellerPersonType;
 import twila.credicarro.proposals.model.StepSituation;
 import twila.credicarro.proposals.model.VehicleDetails;
 import twila.credicarro.serialization.EnumMapping;
@@ -81,6 +96,54 @@ public final class ProposalMapper {
         return wire;
     }
 
+    public static SellerNotificationRequestWire toWire(SellerNotificationRequest request) {
+        SellerNotificationRequestWire wire = new SellerNotificationRequestWire();
+        wire.tipoPessoa = request.getPersonType().wireName();
+        wire.email = request.getEmail();
+        wire.celular = request.getPhoneNumber();
+        return wire;
+    }
+
+    public static SellerRequestWire toWire(SellerInfo seller) {
+        SellerRequestWire wire = new SellerRequestWire();
+        wire.tipoPessoa = seller.getPersonType().wireName();
+        wire.nome = seller.getName();
+        wire.cpf = seller.getCpf();
+        wire.cnpj = seller.getCnpj();
+        wire.email = seller.getEmail();
+        wire.celular = seller.getPhoneNumber();
+        return wire;
+    }
+
+    public static SellerDecisionRequestWire toWire(SellerDecision decision) {
+        SellerDecisionRequestWire wire = new SellerDecisionRequestWire();
+        wire.decisao = decision.wireName();
+        return wire;
+    }
+
+    public static SellerDepositAccountRequestWire toWire(SellerDepositAccount account) {
+        SellerDepositAccountRequestWire wire = new SellerDepositAccountRequestWire();
+        wire.documentoTitular = account.getHolderDocument();
+        wire.codigoBanco = account.getBankCode();
+        wire.agencia = account.getBranch();
+        wire.digitoAgencia = account.getBranchDigit();
+        wire.conta = account.getAccountNumber();
+        wire.digitoConta = account.getAccountDigit();
+        wire.tipoConta = account.getAccountType().wireName();
+        return wire;
+    }
+
+    public static SellerCompanyRequestWire toWire(SellerCompany company) {
+        SellerCompanyRequestWire wire = new SellerCompanyRequestWire();
+        wire.razaoSocial = company.getLegalName();
+        wire.nomeFantasia = company.getTradeName();
+        wire.cnpj = company.getCnpj();
+        wire.email = company.getEmail();
+        wire.telefone = company.getPhoneNumber();
+        wire.dataAbertura = company.getOpeningDate().toString();
+        return wire;
+    }
+
     public static ProposalDetails toPublic(ProposalV2Wire wire) {
         ProposalStatus status = statusOf(wire.enumStatus, wire.status);
 
@@ -97,7 +160,8 @@ public final class ProposalMapper {
                 wire.linkBiometria,
                 toPublic(wire.comprador),
                 toPublic(wire.vendedor),
-                toPublic(wire.loja));
+                toPublic(wire.loja),
+                Boolean.TRUE.equals(wire.intermediacao));
     }
 
     public static ProposalSummary toPublic(ProposalWire wire) {
@@ -137,6 +201,40 @@ public final class ProposalMapper {
                 toPublic(wire.statusAtivo),
                 completedStepsOf(wire.etapasConcluidas),
                 documentsOf(wire.documentos));
+    }
+
+    public static ProposalSellerState toPublic(ProposalV2SellerWire wire) {
+        if (wire == null)
+            return null;
+
+        boolean hasBiometry = wire.enumBiometria != null || wire.biometria != null;
+        BiometryStatus biometry = null;
+        if (hasBiometry)
+            biometry = BiometryStatus.fromWireValue(wire.enumBiometria != null ? wire.enumBiometria : ABSENT_RAW);
+
+        return new ProposalSellerState(
+                wire.cpf != null ? wire.cpf : wire.cnpj,
+                biometry,
+                wire.enumBiometria,
+                wire.biometria,
+                toPublic(wire.statusAtivo),
+                completedStepsOf(wire.etapasConcluidas),
+                documentsOf(wire.documentos),
+                SellerPersonType.fromWireName(wire.tipoPessoa),
+                wire.tipoPessoa,
+                wire.cnpj,
+                wire.decisao != null ? SellerDecision.fromWireName(wire.decisao) : null,
+                wire.decisao,
+                wire.dataDecisao,
+                wire.linkBiometria,
+                toPublic(wire.empresa));
+    }
+
+    private static SellerCompanyDetails toPublic(ProposalV2SellerCompanyWire wire) {
+        if (wire == null)
+            return null;
+
+        return new SellerCompanyDetails(wire.razaoSocial, wire.nomeFantasia, wire.cnpj, wire.dataAbertura);
     }
 
     public static ProposalParticipantState toPublic(ProposalV2StoreWire wire) {

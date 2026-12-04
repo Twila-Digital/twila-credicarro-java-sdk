@@ -163,7 +163,7 @@ for (PendingAction acao : proposta.getPendingActions())
     System.out.println(acao.getParticipant() + ": " + acao.getKind() + " " + acao.getDocumentTypes());
 ```
 
-`getPendingActions()` lista só o que depende do integrador (`ActionOwner.INTEGRATOR`): `SEND_DOCUMENTS` (etapa 6, documentos pendentes), `CORRECT_DOCUMENTS` (etapa 7, documentos recusados), `SEND_VEHICLE_DETAILS` (etapa 8) e `SEND_DEPOSIT_ACCOUNT` (etapa 5, refinanciamento).
+`getPendingActions()` segue o "próximo passo por etapa" da documentação. Com responsável `ActionOwner.INTEGRATOR`: `SEND_DOCUMENTS` (etapa 6, documentos pendentes), `CORRECT_DOCUMENTS` (etapa 7, documentos recusados), `SEND_VEHICLE_DETAILS` (etapa 8), `SEND_DEPOSIT_ACCOUNT` (etapa 5 do comprador, refinanciamento), `NOTIFY_SELLER` (etapa 3 da loja), `SEND_SELLER_DEPOSIT_ACCOUNT` (etapa 5 do vendedor) e `SEND_SELLER_COMPANY` (etapa 14 do vendedor lojista). Na etapa 13 do vendedor (`ACEITE_VENDEDOR`, responsável `CUSTOMER`) vem `SEND_SELLER_DECISION`, que só se aplica na notificação própria (a API não expõe o modo de notificação); na notificação pela Credicarro, aguarde o vendedor.
 
 Todo valor de status, etapa, situação, responsável, biometria e documento vem como enum **mais** o código bruto e o nome (`getStatus()`, `getStatusRaw()`, `getStatusName()`). Valores novos que o SDK ainda não conhece viram `UNKNOWN`, sem perder o valor original.
 
@@ -187,13 +187,63 @@ client.proposals().uploadDocument(propostaId, ProposalDocumentUpload.builder()
 - `chaveDoEnvio` é a `Idempotency-Key` (1 a 200 caracteres), **obrigatória** na API. Persista uma por envio: com a mesma chave e o mesmo conteúdo, um envio bem-sucedido nas últimas 24 horas não é processado de novo. Na **correção** de um documento recusado use uma chave **nova**. Sem a chave, o SDK gera uma e a reutiliza em todas as tentativas daquela chamada.
 - `sendVehicleDetails(propostaId, VehicleDetails)` (etapa `DADOS_VEICULO`) e `sendDepositAccount(propostaId, DepositAccount)` (refinanciamento, etapa `CONTA_RECEBIMENTO`) substituem o que foi enviado antes, por isso podem ser repetidos com segurança.
 
+### 5. Intermediação: o vendedor
+
+Na intermediação (financiamento em loja com contrato de intermediação), `isIntermediation()` vem `true` e o vendedor tem as próprias etapas. `getSeller()` devolve um `ProposalSellerState`: o retrato do participante mais `getPersonType()` (`INDIVIDUAL` ou `COMPANY`), `getDecision()` (`INFORMED`, `ACCEPTED` ou `REJECTED`), `getDecisionDate()`, `getBiometryLink()` e `getCompany()` (dados da empresa do lojista).
+
+```java
+import java.time.LocalDate;
+import twila.credicarro.proposals.model.DepositAccountType;
+import twila.credicarro.proposals.model.SellerCompany;
+import twila.credicarro.proposals.model.SellerDecision;
+import twila.credicarro.proposals.model.SellerDepositAccount;
+import twila.credicarro.proposals.model.SellerInfo;
+import twila.credicarro.proposals.model.SellerNotificationRequest;
+import twila.credicarro.proposals.model.SellerPersonType;
+
+client.proposals().requestSellerNotification(propostaId, SellerNotificationRequest.builder()
+        .personType(SellerPersonType.INDIVIDUAL)
+        .email("vendedor@exemplo.com")
+        .phoneNumber("+55 (11) 99999-9999")
+        .build());
+
+client.proposals().sendSeller(propostaId, SellerInfo.builder()
+        .personType(SellerPersonType.INDIVIDUAL)
+        .name("Maria da Silva")
+        .cpf("98765432100")
+        .email("vendedor@exemplo.com")
+        .phoneNumber("+55 (11) 99999-9999")
+        .build());
+client.proposals().sendSellerDecision(propostaId, SellerDecision.ACCEPTED);
+
+client.proposals().sendSellerDepositAccount(propostaId, SellerDepositAccount.builder()
+        .holderDocument("98765432100")
+        .bankCode("001").branch("1234").branchDigit("5")
+        .accountNumber("123456").accountDigit("7")
+        .accountType(DepositAccountType.CHECKING)
+        .build());
+
+client.proposals().sendSellerCompany(propostaId, SellerCompany.builder()
+        .legalName("Loja Exemplo LTDA").tradeName("Loja Exemplo").cnpj("11222333000181")
+        .email("contato@exemplo.com").phoneNumber("+55 (11) 99999-9999")
+        .openingDate(LocalDate.of(2020, 1, 1))
+        .build());
+```
+
+- Avise o vendedor na etapa `NOTIFICACAO_VENDEDOR` (3) da loja. **Notificação pela Credicarro**: use `requestSellerNotification` (`202`) **ou** `sendSeller` (`201`), não as duas. **Notificação própria**: use `sendSeller` e depois `sendSellerDecision` (`ACCEPTED` ou `REJECTED`), na etapa `ACEITE_VENDEDOR` (13) do vendedor.
+- O vendedor pessoa física precisa estar cadastrado antes em `customers().upsert` e não pode ser o comprador. `sendSeller` exige `cpf` para `INDIVIDUAL` e `cnpj` para `COMPANY` e valida isso antes de enviar.
+- `sendSellerDepositAccount` (etapa `CONTA_RECEBIMENTO` do vendedor) substitui a conta anterior e pode ser repetido com segurança. O titular é o CPF do vendedor pessoa física ou o CNPJ do lojista.
+- `sendSellerCompany` (etapa `DADOS_EMPRESA` do lojista) envia `openingDate` como `AAAA-MM-DD`; o CNPJ precisa ser o do titular da conta do vendedor.
+- Documentos do vendedor usam `uploadDocument` com `ProposalParticipant.SELLER`; dados do veículo, `sendVehicleDetails`.
+- No webhook, `ProposalEventReason.SELLER_ACCEPTED` e `SELLER_REJECTED` indicam a decisão do vendedor.
+
 ## Clientes por recurso
 
 | Cliente | Métodos |
 | --- | --- |
 | `client.customers()` | `upsert`, `create`, `upsertAddress`, `upsertProfessionalData` |
 | `client.simulations()` | `getFinancingRange`, `getRefinancingRange`, `getCommissionReturns`, `createFinancing`, `createRefinancing`, `get`, `list` |
-| `client.proposals()` | `create`, `get`, `list`, `sendVehicleDetails`, `sendDepositAccount`, `uploadDocument` |
+| `client.proposals()` | `create`, `get`, `list`, `sendVehicleDetails`, `sendDepositAccount`, `uploadDocument`, `requestSellerNotification`, `sendSeller`, `sendSellerDecision`, `sendSellerDepositAccount`, `sendSellerCompany` |
 | `client.webhooks()` | `create`, `list`, `update`, `delete`, `listDeliveries`, `resend` |
 | `client.v1().simulations()` | `getFinancingRange`, `getRefinancingRange`, `createFinancing`, `createRefinancing` (rotas v1, sem CNPJ da loja) |
 | `client.v1().proposals()` | `create`, `get` (rotas v1) |
@@ -210,7 +260,8 @@ O SDK só repete uma requisição quando isso é seguro:
 | `proposals.uploadDocument` | A informada, ou gerada pelo SDK (sempre enviada) | Sim |
 | `customers.upsert(request, idempotencyKey)` | A informada | Sim |
 | `customers.upsert(request)` | **Nunca** (mudaria o comportamento da rota) | **Não** |
-| `proposals.sendVehicleDetails`, `sendDepositAccount` | — (substituição) | Sim |
+| `proposals.sendVehicleDetails`, `sendDepositAccount`, `sendSellerDepositAccount` | — (substituição) | Sim |
+| `proposals.requestSellerNotification`, `sendSeller`, `sendSellerDecision`, `sendSellerCompany` | — (as rotas não aceitam) | **Não** |
 | `webhooks.update`, `webhooks.delete` | — | Sim |
 | `webhooks.create` | — (a rota não aceita) | **Não** |
 | `webhooks.resend` | — (a rota não aceita) | **Não** (repetir dispararia o webhook de novo); espera até 30 s pela sua URL |
